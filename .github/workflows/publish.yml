@@ -1,0 +1,27 @@
+name: Publish to Artifactory
+
+on:
+  push:
+    tags:
+      - '*'
+
+jobs:
+  publish_to_artifactory:
+    name: Publish to Artifactory
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Publish package
+        env:
+          JFROG_URL: ${{ vars.JFROG_URL }}
+          JFROG_TOKEN: ${{ secrets.JFROG_PUBLISH_TOKEN }}
+        run: |
+          version="$(jq -r .version package.json)"
+          if [ "${GITHUB_REF_NAME#v}" != "$version" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+          registry="$JFROG_URL/artifactory/api/npm/oym-npm-local/"
+          npm config set "//${registry#https://}:_authToken" "$JFROG_TOKEN"
+          npm publish --ignore-scripts --registry "$registry"
